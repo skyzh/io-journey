@@ -44,9 +44,24 @@ from its two simulated cuts.
 
 ## Test your own implementation
 
-Start with [Chapter 1’s NAND check](01-ftl.md#implement-the-nand-operations).
-The check shows the first missing operation in the starter.
-Each chapter gives you a command to rerun after each edit.
+From a fresh checkout, run `cargo xtask test` once. The starter stops
+in the first NAND exercise and reports:
+
+```text
+NAND to SSD · Read, program, and erase NAND
+implement NAND page programming
+```
+
+Begin at [Chapter 1’s NAND check](01-ftl.md#implement-the-nand-operations).
+Rerun `cargo xtask test` to find the first unfinished checkpoint, or
+pass a stage directly to `cargo xtask learner` after an edit.
+
+| Chapter | Focused stages in order | Features selected by the checks |
+| --- | --- | --- |
+| [1. NAND to SSD](01-ftl.md) | `nand`, `map`, `collect`, `check` | `learner-nand`, then `learner` |
+| [2. Blocks in flight](02-queue.md) | `admit`, `order`, `flush`, `dispatch`, `scheduler` | `learner-queue`, then `learner-scheduler` |
+| [3. Blocks to files](03-filesystem.md) | `cache`, `commit`, `replay` | `learner-cache`, then `learner-journal` |
+| [4. Efficient application I/O](04-append.md) | `receipt`, `completions`, `ack` | `learner-append` |
 
 Keep editing in this one checkout. The checks select learner code
 under `course/learner/`, and later chapters build on the modules
