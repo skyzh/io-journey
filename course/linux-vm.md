@@ -154,9 +154,10 @@ Compare `jobs[0].iodepth_level` to check achieved depth. Read
 completion latency. A direction with zero I/Os has no p99. At depth 1
 there is very little outstanding work to reorder. At depth 16 Linux
 can have more work to choose from, but the Rust export still completes
-one request at a time. Record which policy wins each pair and repeat
-if the difference is close. These short VM runs measure this
-guest and backend together. Use the separate cut check for durability.
+one request at a time. Record throughput and p99 for each direction.
+Call out ties and cases where one policy improves bandwidth but raises
+latency. Repeat close pairs. These short VM runs measure this guest
+and backend together. Use the separate cut check for durability.
 
 For example, in one ARM64 guest run with QEMU 10.2.1, Linux 7.0
 and fio 3.41, both depth-16 random read jobs had about 98.5% of their
