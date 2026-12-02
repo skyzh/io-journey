@@ -86,8 +86,14 @@ fi
 dd if=/dev/urandom of="$scratch/expected" bs=4096 count=1
 dd if="$scratch/expected" of="$device" bs=4096 count=1 oflag=direct
 if [ "${3-}" = expect-flush-error ]; then
-    if nvme flush "$device"; then
+    if LC_ALL=C nvme flush "$device" >"$scratch/flush.log" 2>&1; then
+        cat "$scratch/flush.log"
         echo "Flush unexpectedly succeeded." >&2
+        exit 1
+    fi
+    cat "$scratch/flush.log" >&2
+    if ! grep -Eq '^NVMe status: Internal Error:.*\(0x6\)$' "$scratch/flush.log"; then
+        echo "Expected an NVMe Internal Error completion." >&2
         exit 1
     fi
     echo 'SPDK course: Flush failed at the initiator; check the host trace for the backing error.'

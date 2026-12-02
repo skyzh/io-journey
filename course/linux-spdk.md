@@ -34,7 +34,14 @@ cd spdk
     --without-nvme-cuse --without-fsdev --without-golang \
     --disable-tests --disable-unit-tests --disable-examples
 make -j2
-spdk=$PWD
+```
+
+After a guest reboot or in a new guest shell, set the path to the
+SPDK checkout and make its built libraries visible again. Replace
+the example path with the one you used:
+
+```sh
+spdk=/absolute/path/to/spdk
 export LD_LIBRARY_PATH="$spdk/build/lib:$spdk/dpdk/build/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
 
@@ -91,10 +98,16 @@ sh linux/spdk/smoke.sh "$spdk" course expect-flush-error
 ```
 
 The direct write succeeds. The host cannot rename its checkpoint over
-the directory, so the next Flush fails. The host trace reports a
-backing error and `nvme flush` reports an NVMe Internal Error at the
-initiator. The two observations show where the failure originated
-and where it became visible.
+the directory, so the next Flush fails. Look for these two diagnostics
+from the same run:
+
+| Where | Expected diagnostic |
+| --- | --- |
+| Host export | `device error: Is a directory (os error 21)` |
+| Guest initiator | `NVMe status: Internal Error ... (0x6)` |
+
+The script requires the NVMe completion status. Match it with the
+host error to confirm the backing-file cause.
 
 The script disconnects its controller and stops its SPDK target when
 it exits. Shut down the disposable guest and stop the host exporter.
