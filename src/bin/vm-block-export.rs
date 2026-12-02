@@ -70,8 +70,13 @@ fn main() -> io::Result<()> {
     let socket = directory.join("nand.sock");
     let listener = UnixListener::bind(&socket)?;
     let _cleanup = SocketCleanup(&socket);
+    let implementation = if cfg!(feature = "learner-queue") {
+        "learner"
+    } else {
+        "supplied"
+    };
     println!(
-        "Listening on {} (16 MiB; 4096-byte blocks)",
+        "Listening on {} ({implementation} implementation; 16 MiB; 4096-byte blocks)",
         socket.display()
     );
     for connection in listener.incoming() {

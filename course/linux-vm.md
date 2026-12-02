@@ -43,7 +43,19 @@ new private directory:
 ```sh
 lab=$(mktemp -d /tmp/io-journey-vm.XXXXXX)
 printf 'Lab directory: %s\n' "$lab"
-cargo run --bin vm-block-export -- "$lab"
+cargo xtask vm "$lab"
+```
+
+This uses the supplied queue, FTL, and NAND implementations. After
+completing Chapter 2, you can instead start a fresh export with
+`cargo xtask vm learner "$lab"` to run the same guest check on your
+own code. No later chapters are needed. The listening line identifies
+the active implementation. Append either recovery flag to this learner
+command for the corresponding check below:
+
+```sh
+cargo xtask vm learner "$lab" --recover-on-disconnect
+cargo xtask vm learner "$lab" --persistent
 ```
 
 When you see `Listening on`, use the printed value of `lab` in the
@@ -126,7 +138,7 @@ a disk-backed filesystem:
 
 ```sh
 lab=$(mktemp -d "$HOME/io-journey-persist.XXXXXX")
-cargo run --bin vm-block-export -- "$lab" --persistent
+cargo xtask vm "$lab" --persistent
 ```
 
 Boot the disposable guest with that socket and run
@@ -153,7 +165,11 @@ at the guest boundary, so the caller cannot count it as a durability
 acknowledgment. This check covers process restart on the host
 filesystem. The guest's RAM and the old export process are gone.
 
-The export handles one client and completes one request at a time.
+The export handles one client through a single-slot Chapter 2 queue.
+It submits and completes one request before reading the next message,
+so the learner's dispatch policy has no batch to choose from and does
+not run here. The guest can submit at a higher queue depth without
+increasing the exporter's concurrency.
 This lab demonstrates the driver, queue, and Flush boundaries. See
 [host block scheduling](02a-scheduler.md) and the [ublk lab](linux-ublk.md)
 for queue comparisons.

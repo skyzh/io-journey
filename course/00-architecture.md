@@ -95,7 +95,8 @@ Chapter 1 starts with the NAND operations and builds the FTL on top.
 Each later chapter runs on the code you wrote in the earlier ones. After
 Chapter 4, one command runs your whole stack, simulates a power cut and
 checks what survived. Everything in the main chapters runs on macOS or
-Linux. The optional [Linux labs](linux-labs.md) run your learner modules
-with real kernel interfaces.
+Linux. The optional [Linux labs](linux-labs.md) run the supplied stack
+or your completed modules through real kernel interfaces. The VM lab
+uses macOS or Linux on the host and Linux in the guest.
 
 Next, [set up your environment and run the demo](START.md).
