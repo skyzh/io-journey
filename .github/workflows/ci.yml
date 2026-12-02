@@ -45,8 +45,16 @@ jobs:
           path: book
 
   cargo:
-    name: Check reference and learner starter
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.check }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            check: Check reference and learner starter
+          - os: macos-15
+            check: Check reference and learner starter on macOS
     timeout-minutes: 15
     env:
       RUSTUP_TOOLCHAIN: "1.93.1"
