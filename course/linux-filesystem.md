@@ -5,6 +5,13 @@ This side chapter runs the journaled filesystem from
 use it. It needs a Linux machine or VM and a root shell. The main course
 doesn't depend on it.
 
+The adapter uses direct I/O for opened files. A write goes straight
+to the journal's write path, and file or directory `fsync` makes the
+corresponding changes durable at the backing device's flush boundary.
+The FUSE `flush` callback on close does no sync. See
+[where the cache sits](03-filesystem.md#where-the-cache-sits) for how
+this path differs from the portable capstone.
+
 ## Run the lab
 
 Use the [FUSE prerequisites](https://github.com/skyzh/io-journey/blob/main/linux/fuse/README.md).
