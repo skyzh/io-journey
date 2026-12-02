@@ -16,6 +16,7 @@
     - [Use your queue from Linux](linux-ublk.md)
     - [Mount your filesystem](linux-filesystem.md)
     - [Append on a real kernel](linux-append.md)
+    - [Put the course device behind a VM disk](linux-vm.md)
 - [Planned labs](planned-labs.md)
 
 [Sponsored by Raft.build](sponsor.md)

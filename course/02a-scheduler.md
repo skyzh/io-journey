@@ -81,8 +81,9 @@ service engine. These are modeled ticks. To observe timing and queue
 depth through an actual Linux driver, see the
 [Linux block-device lab](linux-ublk.md).
 
-The [planned device labs](planned-labs.md) list the QEMU, SPDK, and
-VM virtio paths for future comparisons.
+The [virtual disk lab](linux-vm.md) takes the same queue through a guest
+NVMe or virtio-blk driver. [Planned labs](planned-labs.md) tracks future
+comparisons.
 
 Next, [Blocks to files](03-filesystem.md) uses block writes and
 flushes to publish changes to a filesystem.
