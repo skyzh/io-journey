@@ -1,3 +1,5 @@
+#[path = "vm-block-export/persistence.rs"]
+mod persistence;
 #[path = "vm-block-export/protocol.rs"]
 mod protocol;
 
@@ -17,20 +19,29 @@ use std::path::{Path, PathBuf};
 const EXPORT_BLOCKS: usize = 4096;
 const EIO: u32 = 5;
 
+#[derive(PartialEq, Eq)]
+enum Recovery {
+    None,
+    Disconnect,
+    Persistent,
+}
+
 fn main() -> io::Result<()> {
     let mut args = std::env::args_os().skip(1);
-    let (directory, recover) = match (args.next(), args.next(), args.next()) {
-        (Some(directory), None, None) => (directory, false),
-        (Some(directory), Some(flag), None) if flag == "--recover-on-disconnect" => {
-            (directory, true)
-        }
-        _ => {
-            return Err(io::Error::new(
+    let (directory, recover) =
+        match (args.next(), args.next(), args.next()) {
+            (Some(directory), None, None) => (directory, Recovery::None),
+            (Some(directory), Some(flag), None) if flag == "--recover-on-disconnect" => {
+                (directory, Recovery::Disconnect)
+            }
+            (Some(directory), Some(flag), None) if flag == "--persistent" => {
+                (directory, Recovery::Persistent)
+            }
+            _ => return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "usage: vm-block-export PRIVATE_DIRECTORY [--recover-on-disconnect]",
-            ))
-        }
-    };
+                "usage: vm-block-export PRIVATE_DIRECTORY [--recover-on-disconnect|--persistent]",
+            )),
+        };
     let directory = PathBuf::from(directory);
     let metadata = directory.symlink_metadata()?;
     if !metadata.is_dir() || metadata.permissions().mode() & 0o777 != 0o700 {
@@ -40,7 +51,20 @@ fn main() -> io::Result<()> {
         ));
     }
 
-    let ftl = Ftl::with_geometry(EXPORT_BLOCKS, NandGeometry::new(384, 16)?)?;
+    let geometry = NandGeometry::new(384, 16)?;
+    let storage = (recover == Recovery::Persistent).then_some(directory.as_path());
+    let image = storage
+        .map(|path| persistence::load(path, EXPORT_BLOCKS, geometry))
+        .transpose()?
+        .flatten();
+    let ftl = match image {
+        Some(image) => {
+            let ftl = Ftl::open(image, &mut Vec::new())?;
+            eprintln!("Loaded the last flushed flash.img");
+            ftl
+        }
+        None => Ftl::with_geometry(EXPORT_BLOCKS, geometry)?,
+    };
     let mut device = Some(BlockQueue::new(ftl, NonZeroUsize::MIN));
     let size = (EXPORT_BLOCKS * BLOCK_BYTES) as u64;
     let socket = directory.join("nand.sock");
@@ -60,10 +84,15 @@ fn main() -> io::Result<()> {
                 continue;
             }
         }
-        if let Err(error) = serve(&mut stream, device.as_mut().expect("open device"), size) {
+        if let Err(error) = serve(
+            &mut stream,
+            device.as_mut().expect("open device"),
+            size,
+            storage,
+        ) {
             eprintln!("NBD client disconnected: {error}");
         }
-        if recover {
+        if recover == Recovery::Disconnect {
             let image = device.take().expect("open device").power_cut();
             let mut trace = Vec::new();
             let ftl = Ftl::open(image, &mut trace)?;
@@ -85,7 +114,12 @@ impl Drop for SocketCleanup<'_> {
     }
 }
 
-fn serve(stream: &mut UnixStream, device: &mut BlockQueue, size: u64) -> io::Result<()> {
+fn serve(
+    stream: &mut UnixStream,
+    device: &mut BlockQueue,
+    size: u64,
+    storage: Option<&Path>,
+) -> io::Result<()> {
     loop {
         if get_u32(stream)? != REQUEST_MAGIC {
             return Err(io::Error::new(
@@ -152,6 +186,13 @@ fn serve(stream: &mut UnixStream, device: &mut BlockQueue, size: u64) -> io::Res
         for entry in trace {
             eprintln!("{entry}");
         }
+        let result = result.and_then(|response| {
+            if let (CMD_FLUSH, Some(path)) = (command, storage) {
+                persistence::save(path, &device.checkpoint())?;
+                eprintln!("Synced flash.img and its directory");
+            }
+            Ok(response)
+        });
         match result {
             Ok(Response::Read(blocks)) => simple_reply(stream, 0, handle, &blocks)?,
             Ok(Response::Done) => simple_reply(stream, 0, handle, &[])?,
@@ -202,7 +243,7 @@ mod tests {
         let device = std::thread::spawn(move || {
             let mut queue = BlockQueue::new(Ftl::new(), NonZeroUsize::MIN);
             let size = (queue.logical_blocks() * BLOCK_BYTES) as u64;
-            serve(&mut server, &mut queue, size).unwrap();
+            serve(&mut server, &mut queue, size, None).unwrap();
             queue
         });
         let stable = [0x53; BLOCK_BYTES];
