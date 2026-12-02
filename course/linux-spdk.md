@@ -36,9 +36,10 @@ cd spdk
 make -j2
 ```
 
-After a guest reboot or in a new guest shell, set the path to the
-SPDK checkout and make its built libraries visible again. Replace
-the example path with the one you used:
+Immediately after the build, set the path to the SPDK checkout and
+make its built libraries visible before running the target. Repeat
+this block after a guest reboot or in a new guest shell. Replace the
+example path with the directory you cloned:
 
 ```sh
 spdk=/absolute/path/to/spdk
