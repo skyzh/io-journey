@@ -10,6 +10,9 @@ use crate::Trace;
 mod mapping;
 use mapping::Mapping;
 
+#[path = "ftl/snapshot.rs"]
+mod snapshot;
+
 #[cfg(not(feature = "learner"))]
 #[path = "ftl/latency.rs"]
 pub mod latency;

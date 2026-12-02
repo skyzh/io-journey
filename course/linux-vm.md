@@ -118,6 +118,35 @@ The host process reopened its in-memory checkpoint when QEMU
 disconnected. Restarting the export process would discard that RAM
 image. Use `virtio` in place of `nvme` for the virtio-blk run.
 
+## Restart the export process
+
+Use `--persistent` instead of `--recover-on-disconnect` to put the
+last flushed checkpoint in a file. Choose a new private directory on
+a disk-backed filesystem:
+
+```sh
+lab=$(mktemp -d "$HOME/io-journey-persist.XXXXXX")
+cargo run --bin vm-block-export -- "$lab" --persistent
+```
+
+Boot the disposable guest with that socket and run
+`sh smoke.sh nvme write-tail` as before. Wait for record 2 to be
+readable and for `Synced flash.img and its directory` in the host
+trace. Abruptly stop your QEMU process before it shuts the disk down.
+Then stop the host export, remove its stale `nand.sock` from this
+directory if present, and rerun the same host command with the same
+`lab`. Keep `flash.img`. Wait for `Loaded the last flushed flash.img`
+and boot a new guest. Run `sh smoke.sh nvme verify-cut` there.
+
+The new process can read record 1 and sees zeros where the unflushed
+record 2 had been. On Flush, the export writes both programmed NAND
+pages and the FTL map to a new file, syncs it, renames it over
+`flash.img`, and syncs the directory before replying. An incomplete
+or invalid image stops startup. A backing-store error fails Flush
+at the guest boundary, so the caller cannot count it as a durability
+acknowledgment. This check covers process restart on the host
+filesystem. The guest's RAM and the old export process are gone.
+
 The export handles one client and completes one request at a time.
 This lab demonstrates the driver, queue, and Flush boundaries. See
 [host block scheduling](02a-scheduler.md) and the [ublk lab](linux-ublk.md)
@@ -170,8 +199,10 @@ versus 8.44 and 3.72 MiB/s with `mq-deadline`. The corresponding read
 and write p99 values were lower with `mq-deadline` (7.24 and 7.18 ms)
 than with `none` (7.77 and 7.50 ms).
 
-Shut down the guest, stop the export with Ctrl-C, then remove its socket
-and private directory on the host.
+Shut down the guest, stop the export with Ctrl-C, and remove its stale
+socket if present. Keep the private directory and `flash.img` to reopen
+a persistent export. If you want to discard the lab, remove the generated
+files and its directory.
 
 [QEMU NVMe devices](https://www.qemu.org/docs/master/system/devices/nvme.html) ·
 [QEMU NBD block driver](https://www.qemu.org/docs/master/system/qemu-block-drivers.html#network-block-device-nbd)
