@@ -17,6 +17,7 @@
     - [Mount your filesystem](linux-filesystem.md)
     - [Append on a real kernel](linux-append.md)
     - [Put the course device behind a VM disk](linux-vm.md)
+    - [Send NVMe/TCP requests through SPDK](linux-spdk.md)
 - [Planned labs](planned-labs.md)
 
 [Sponsored by Raft.build](sponsor.md)
