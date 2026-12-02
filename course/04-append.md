@@ -101,7 +101,7 @@ cargo xtask capstone learner
 
 Run `cargo xtask capstone` to exercise the same path with the supplied
 implementation. The short `cargo xtask demo` remains the introductory
-trace.
+trace. The full run labels its implementation on the first line.
 
 The capstone runs a small application on the journaled filesystem, cache,
 scheduler, queue and FTL, all on the simulated NAND, on macOS or Linux.
@@ -118,12 +118,12 @@ Host scheduler: 56 requests completed through a two-slot device queue, up to 4 r
 Recovered all 2 acknowledged records (8192 bytes). The unflushed tail is absent.
 The synced random file also recovered byte for byte.
 Second cut: data and REDO flushed, then COMMIT written without Flush. No new receipt.
-The acknowledged prefix and synced random file survived the journal cut.
+The journal generation stayed at 3. Both acknowledged records and the synced random file survived.
 ```
 
 The cache evicts the dirty tail into the live file. Eviction makes it
-visible before durability. In the second run the new data and REDO
-survive a cut, but COMMIT is still volatile. The journal reopens the
+visible before durability. At the second cut the new data and REDO
+are durable, but COMMIT is still volatile. The journal reopens the
 previous generation and the application has no new receipt.
 The scheduler line counts modeled requests and ready batch size. `cargo xtask test` reruns all the focused checks
 from every chapter and ends with the same run.

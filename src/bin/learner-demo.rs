@@ -21,6 +21,12 @@ const ACKNOWLEDGED: usize = 2;
 const JOURNAL_CUT: &str = "simulated cut before flushing the COMMIT marker";
 
 fn main() -> io::Result<()> {
+    let implementation = if cfg!(feature = "learner-append") {
+        "learner"
+    } else {
+        "supplied"
+    };
+    println!("Full capstone ({implementation} implementation).");
     let ftl = Ftl::with_geometry(16, NandGeometry::new(8, 4)?)?;
     let mut filesystem = JournalFs::format(ScheduledDisk::new(ftl))?;
     let random = filesystem.create(RANDOM_FILE, 0o644)?;
@@ -76,7 +82,7 @@ fn main() -> io::Result<()> {
         "the unflushed marker changed the recovered generation",
     )?;
     verify_recovery(&mut recovered, &expected_blocks, &expected_prefix)?;
-    println!("The acknowledged prefix and synced random file survived the journal cut.");
+    println!("The journal generation stayed at {generation}. Both acknowledged records and the synced random file survived.");
     Ok(())
 }
 
