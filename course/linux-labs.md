@@ -15,5 +15,6 @@ on a macOS or Linux QEMU host and runs the check as root in a Linux guest.
 | [Mount your filesystem](linux-filesystem.md) | [3. Blocks to files](03-filesystem.md) | The course journal behind a FUSE mount, on a disk image and then on the course FTL and queue through ublk |
 | [Append on a real kernel](linux-append.md) | [4. Efficient application I/O](04-append.md) | The append engine on Linux `io_uring`, compared on ext4 and the course FUSE filesystem, with a power cut and recovery |
 | [Put the course device behind a VM disk](linux-vm.md) | [2. Blocks in flight](02-queue.md) | A standard guest NVMe or virtio-blk driver forwards requests to the course device through QEMU |
+| [Send NVMe/TCP requests through SPDK](linux-spdk.md) | [Virtual disk lab](linux-vm.md) | A guest-local SPDK target exports the disposable course disk over NVMe/TCP |
 
-More labs are planned. See [planned labs](planned-labs.md).
+See the [virtual-device follow-ups](planned-labs.md) for the scheduler, restart, and SPDK checks.

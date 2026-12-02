@@ -4,7 +4,9 @@ set -eu
 case "${1-}" in
     nvme) serial=iojourney-nvme ;;
     virtio) serial=iojourney-virtio ;;
-    *) echo "Usage (inside the Linux guest): $0 nvme|virtio" >&2; exit 2 ;;
+    spdk-malloc) serial=iojourney-malloc ;;
+    spdk-course) serial=iojourney-course ;;
+    *) echo "Usage (inside the Linux guest): $0 nvme|virtio|spdk-malloc|spdk-course" >&2; exit 2 ;;
 esac
 
 fail() {
@@ -15,8 +17,15 @@ fail() {
 disk=
 for candidate in /sys/class/block/*; do
     name=${candidate##*/}
+    [ -b "/dev/$name" ] || continue
     case "$1:$name" in
         nvme:nvme*n*) serial_path=$candidate/device/serial ;;
+        spdk-*:nvme*n*)
+            nqn_path=$candidate/device/subsysnqn
+            [ -r "$nqn_path" ] || continue
+            [ "$(cat "$nqn_path")" = "nqn.2026-12.io.journey:${1#spdk-}" ] || continue
+            serial_path=$candidate/device/serial
+            ;;
         virtio:vd*) serial_path=$candidate/serial ;;
         *) continue ;;
     esac
