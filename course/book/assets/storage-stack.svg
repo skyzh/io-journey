@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 684" width="780" height="684" role="img" aria-labelledby="title description">
   <title id="title">I/O Journey storage stack</title>
-  <desc id="description">In the portable capstone, the user application appends through a mock I/O ring and sends random file I/O directly to the userspace write-back cache. Both portable paths continue through the journaled filesystem and host block scheduler to the course block device. The optional Linux labs use synchronous I/O or io_uring with ext4 or FUSE. The Linux block layer can reach the same course device through ublk or use a physical disk instead. The course device consists of a queue, a flash translation layer, and simulated NAND. QEMU NVMe, SPDK, and VM virtio are planned labs.</desc>
+  <desc id="description">In the portable capstone, the user application appends through a mock I/O ring and sends random file I/O directly to the userspace write-back cache. Both portable paths continue through the journaled filesystem and host block scheduler to the course block device. The optional Linux labs use synchronous I/O or io_uring with ext4 or FUSE. The Linux block layer can reach the same course device through ublk or use a physical disk instead. The course device consists of a queue, a flash translation layer, and simulated NAND. A separate QEMU lab exposes the course device through NVMe or virtio-blk. SPDK is planned.</desc>
 
   <rect width="780" height="684" fill="#fff"/>
   <g fill="none" stroke="#787878" stroke-width="1.25">
@@ -59,12 +59,12 @@
       <text x="78" y="131">Portable capstone</text>
       <text x="442" y="131">Optional Linux labs</text>
       <text x="78" y="466">Course block device</text>
-      <text x="442" y="569">Planned labs (TBD)</text>
+      <text x="442" y="569">Virtual disk lab</text>
     </g>
     <g font-size="17">
       <text x="55" y="33">Random file I/O</text>
       <text x="307" y="93">Append records</text>
-      <text x="442" y="602">QEMU NVMe · SPDK · VM virtio</text>
+      <text x="442" y="602">QEMU NVMe or virtio-blk</text>
     </g>
   </g>
 </svg>
