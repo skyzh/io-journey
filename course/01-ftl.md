@@ -56,17 +56,16 @@ cargo xtask learner nand
 The starter fails with `implement NAND page programming`. Work through
 the operations and rerun the same check after each edit.
 
-1. **Program a page.** Use the physical page number to look up a mutable
-   slot. Return an `InvalidInput` error if the page is outside the
-   device. Return an error if the slot is already occupied and leave
-   its bytes intact. For an erased slot, store
-   `Some(super::storage::keep(data))`.
-2. **Read a page.** Return `None` for an erased slot or a page outside
-   the device. For a programmed slot, use `super::storage::borrow`
-   to return its block without copying it.
-3. **Erase a block.** The caller passes a mutable slice for that whole
-   block. Set each slot to `None`. The caller selects the slice, so your
-   method touches only the pages in that block.
+Start with an erased page. A read should find no block until a
+program succeeds. If a caller then tries to program the same page,
+which bytes should a subsequent read return? A bad page number must
+return `InvalidInput` on program and no block on read. Erasing must
+reset exactly the block selected by the caller.
+
+Use the supplied storage helpers `super::storage::keep` and
+`super::storage::borrow` to move a block into storage and to borrow it
+back. Let the check tell you whether your operations preserve bytes
+on a rejected program and reset every page in the selected erase block.
 
 The model uses `None` to represent an erased page. A physical erased page
 reads as all `0xFF` bytes. The tests check that reprogramming an occupied
@@ -183,26 +182,18 @@ on the newly erased page 8. The `gc copy` line comes from the reference
 FTL. Your version prints it only if you push a line to `_trace`; that
 parameter is optional to use.
 
-`relocate_live_pages(victim_pages, _trace)` gets the victim's page range,
-`8..12` here. For each LBA whose mapping points into that range:
+`relocate_live_pages(victim_pages, _trace)` receives the victim's
+page range, `8..12` here. Before implementing it, predict which LBA
+must move in the example and which old pages can simply disappear.
+Every LBA that pointed into the victim must still read the same
+bytes after the caller erases it. The victim selector has reserved
+enough erased pages outside the victim.
 
-1. Choose an erased destination outside the victim, using
-   `self.nand.erased_pages()`.
-2. Read the source with `self.nand.read(source)`. It returns
-   `Option<&Block>`. For a valid page index, `None` means the page is erased.
-   A source from the live map is a valid, programmed page, so unwrap it
-   with `.expect("mapped page")`. Clone the block to give `program` an owned
-   `Block`.
-3. Program the destination with `self.nand.program(destination, data)`.
-   Return its error with `?` if it fails.
-4. Only after the program succeeds, record the move with
-   `self.map.replace(lba, destination)`.
-
-Visit the LBAs with `for lba in 0..self.map.len()` and read each entry with
-`self.map[lba]`. Stale pages need no work, because no LBA points to them
-and the erase reclaims them with the rest of the block. Victim selection
-has already checked that enough erased pages exist outside the victim.
-The caller erases the block only if your method returns `Ok`.
+Use the existing map and NAND operations. A live source is a
+programmed page, and `program` takes ownership of its block. Think
+through a failed destination program. Which page must the mapping
+still name so that the caller can recover? The caller erases the
+victim only if relocation returns `Ok`.
 
 Rerun `cargo xtask learner collect`. The full FTL suite at the end of
 this chapter also checks that:

@@ -32,14 +32,17 @@ it. Writes submitted after it aren't covered until the next flush.
 
 ## Admit requests without executing them
 
-Run `cargo xtask learner admit`. The starter accepts one request too
-many. In [`course/learner/queue.rs`](https://github.com/skyzh/io-journey/blob/main/course/learner/queue.rs), implement
-`has_room` using the pending length and the configured depth. Admission
-already validates the whole range. A full queue returns the caller's
-submission so the caller can retry after receiving a completion. Run
-the check again and verify the rejected request consumed no slot.
-The supplied fields are `pending` of type `VecDeque<Request>` and
-`depth` of type `NonZeroUsize`.
+Run `cargo xtask learner admit`. The fixture has a one-slot queue.
+It submits a read without executing it and then submits another
+request. The starter accepts both.
+
+Implement `has_room` in
+[`course/learner/queue.rs`](https://github.com/skyzh/io-journey/blob/main/course/learner/queue.rs).
+A full queue returns the caller's submission so it can be retried
+after a completion. Admission already validates the request range.
+If a queue is exactly at capacity, what must happen to the next
+request? Rerun the check and verify that admission leaves the
+pending work untouched when the queue is full.
 
 ## Preserve order and IDs
 
