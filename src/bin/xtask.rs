@@ -6,6 +6,7 @@ const NAND_HELP: &str = "cargo xtask nand-latency [--read-us N] [--program-us N]
 const HELP: &str = "Run from the checkout. See course/START.md for macOS and Linux setup.
 
   cargo xtask demo [learner]
+  cargo xtask capstone [learner]
   cargo xtask mock-ring [learner]
   cargo xtask test
   cargo xtask test reference [filter]
@@ -49,7 +50,10 @@ fn run(args: &[OsString]) -> io::Result<ExitCode> {
         Some("demo") if options.is_empty() => {
             offline_cargo("run", &["--quiet", "--bin", "io-journey"], options)
         }
-        Some("demo") if matches!(options, [mode] if mode == "learner") => learner_demo(),
+        Some("demo" | "capstone") if matches!(options, [mode] if mode == "learner") => {
+            capstone(true)
+        }
+        Some("capstone") if options.is_empty() => capstone(false),
         Some("mock-ring") if options.is_empty() => {
             offline_cargo("run", &["--quiet", "--bin", "mock-ring"], &[])
         }
@@ -67,7 +71,7 @@ fn run(args: &[OsString]) -> io::Result<ExitCode> {
         Some("test") if options.is_empty() => {
             let status = run_helper("course/learner.sh", &["all".into()], false)?;
             if status == ExitCode::SUCCESS {
-                learner_demo()
+                capstone(true)
             } else {
                 Ok(status)
             }
@@ -192,18 +196,12 @@ fn offline_cargo(subcommand: &str, flags: &[&str], args: &[OsString]) -> io::Res
     )
 }
 
-fn learner_demo() -> io::Result<ExitCode> {
-    offline_cargo(
-        "run",
-        &[
-            "--quiet",
-            "--features",
-            "learner-append",
-            "--bin",
-            "learner-demo",
-        ],
-        &[],
-    )
+fn capstone(learner: bool) -> io::Result<ExitCode> {
+    let mut flags = vec!["--quiet", "--bin", "learner-demo"];
+    if learner {
+        flags.extend(["--features", "learner-append"]);
+    }
+    offline_cargo("run", &flags, &[])
 }
 
 #[cfg(not(feature = "learner"))]
