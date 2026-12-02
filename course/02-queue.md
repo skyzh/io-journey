@@ -34,12 +34,14 @@ it. Writes submitted after it aren't covered until the next flush.
 
 Run `cargo xtask learner admit`. The fixture has a one-slot queue.
 It submits a read without executing it and then submits another
-request. The starter accepts both.
+request. The untouched starter accepts both, so the second
+submission fails to return `Full`.
 
 Implement `has_room` in
 [`course/learner/queue.rs`](https://github.com/skyzh/io-journey/blob/main/course/learner/queue.rs).
-A full queue returns the caller's submission so it can be retried
-after a completion. Admission already validates the request range.
+When `has_room` returns false, the supplied submit path returns
+`Full` with the original request so the caller can retry after a
+completion. Admission already validates the request range.
 If a queue is exactly at capacity, what must happen to the next
 request? Rerun the check and verify that admission leaves the
 pending work untouched when the queue is full.
