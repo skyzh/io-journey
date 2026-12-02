@@ -16,6 +16,9 @@ Mounted labs (Linux root):
   cargo xtask fuse <image|ublk> [learner]
   cargo xtask append [learner]
 
+Virtual disk (macOS or Linux host):
+  cargo xtask vm [learner] <private-directory> [--recover-on-disconnect|--persistent]
+
 Individual checks and development tools:
   cargo xtask learner <nand|stage>
   cargo xtask host-schedule [learner]
@@ -91,6 +94,7 @@ fn run(args: &[OsString]) -> io::Result<ExitCode> {
             ],
             &[],
         ),
+        Some("vm") => vm_export(options),
         Some("ext4") if reference_or_learner(options) => {
             run_helper("linux/ublk/smoke.sh", options, true)
         }
@@ -106,6 +110,19 @@ fn run(args: &[OsString]) -> io::Result<ExitCode> {
             Ok(ExitCode::from(2))
         }
     }
+}
+
+fn vm_export(options: &[OsString]) -> io::Result<ExitCode> {
+    let mut flags = vec!["--quiet", "--bin", "vm-block-export"];
+    let options = match options {
+        [mode, rest @ ..] if mode == "learner" => {
+            flags.extend(["--features", "learner-queue"]);
+            rest
+        }
+        _ => options,
+    };
+    flags.push("--");
+    offline_cargo("run", &flags, options)
 }
 
 fn reference_or_learner(options: &[OsString]) -> bool {

@@ -43,8 +43,13 @@ new private directory:
 ```sh
 lab=$(mktemp -d /tmp/io-journey-vm.XXXXXX)
 printf 'Lab directory: %s\n' "$lab"
-cargo run --bin vm-block-export -- "$lab"
+cargo xtask vm "$lab"
 ```
+
+This uses the supplied queue, FTL, and NAND implementations. After
+completing Chapter 2, you can instead start a fresh export with
+`cargo xtask vm learner "$lab"` to run the same guest check on your
+own code. No later chapters are needed.
 
 When you see `Listening on`, use the printed value of `lab` in the
 terminal where you launch QEMU. Add the following arguments to your
@@ -126,7 +131,7 @@ a disk-backed filesystem:
 
 ```sh
 lab=$(mktemp -d "$HOME/io-journey-persist.XXXXXX")
-cargo run --bin vm-block-export -- "$lab" --persistent
+cargo xtask vm "$lab" --persistent
 ```
 
 Boot the disposable guest with that socket and run
@@ -154,6 +159,8 @@ acknowledgment. This check covers process restart on the host
 filesystem. The guest's RAM and the old export process are gone.
 
 The export handles one client and completes one request at a time.
+The guest can submit at a higher queue depth, but that does not
+increase the exporter’s concurrency.
 This lab demonstrates the driver, queue, and Flush boundaries. See
 [host block scheduling](02a-scheduler.md) and the [ublk lab](linux-ublk.md)
 for queue comparisons.

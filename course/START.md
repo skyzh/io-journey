@@ -66,7 +66,8 @@ and finishes with the same recovery run.
 ## Run the Linux labs
 
 The main chapters don't need Linux. The optional
-[Linux labs](linux-labs.md) do.
+[Linux labs](linux-labs.md) use Linux interfaces. The [VM disk lab](linux-vm.md)
+runs QEMU on a macOS or Linux host, with a root shell inside the Linux guest.
 
 Use a Linux machine, a remote Linux server, or a Linux VM with the
 kernel features each lab needs. OrbStack is one VM environment tested

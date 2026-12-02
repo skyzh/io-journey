@@ -2,12 +2,17 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://skyzh.github.io/io-journey/</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/00-architecture.html</loc></url>
+  <url><loc>https://skyzh.github.io/io-journey/START.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/01-ftl.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/02-queue.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/02a-scheduler.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/03-filesystem.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/04-append.html</loc></url>
+  <url><loc>https://skyzh.github.io/io-journey/linux-labs.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/linux-ublk.html</loc></url>
+  <url><loc>https://skyzh.github.io/io-journey/linux-filesystem.html</loc></url>
+  <url><loc>https://skyzh.github.io/io-journey/linux-append.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/linux-vm.html</loc></url>
+  <url><loc>https://skyzh.github.io/io-journey/planned-labs.html</loc></url>
   <url><loc>https://skyzh.github.io/io-journey/sponsor.html</loc></url>
 </urlset>
