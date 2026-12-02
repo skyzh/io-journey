@@ -57,7 +57,7 @@ readable and that a failed flush keeps the entries dirty for a retry.
 | Path | Who holds the dirty writes | What sync does |
 | --- | --- | --- |
 | Focused cache check | `WriteBack` holds dirty logical blocks above the model block device. | The cache submits the dirty blocks and calls the device's Flush. The model's flushed pages and mapping can then be recovered. |
-| Portable capstone | `WriteBack` holds dirty **file** blocks above the journal. | The cache writes the blocks into the journaled file and calls file sync. The journal orders its own block writes and Flush requests through the host scheduler. |
+| Portable capstone | `WriteBack` holds dirty **file** blocks above the journal. | The capstone syncs the directory after creating the two files. Later, the cache writes dirty blocks into each file and calls file sync. The journal orders its block writes and Flush requests through the host scheduler. |
 | [Linux FUSE lab](linux-filesystem.md) | FUSE opens files in direct-I/O mode. Writes enter the journal through the adapter, bypassing the Linux file page cache for those handles. | File `fsync` calls the journal's file sync. Directory `fsync` commits name changes. The backing image or ublk device receives the journal's flushes. |
 
 The [storage stack diagram](00-architecture.md) shows the capstone
