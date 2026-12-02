@@ -96,10 +96,14 @@ new receipts.
 You have now written every layer. Run them together:
 
 ```sh
-cargo xtask demo learner
+cargo xtask capstone learner
 ```
 
-This runs a small application on your journaled filesystem, cache,
+Run `cargo xtask capstone` to exercise the same path with the supplied
+implementation. The short `cargo xtask demo` remains the introductory
+trace.
+
+The capstone runs a small application on the journaled filesystem, cache,
 scheduler, queue and FTL, all on the simulated NAND, on macOS or Linux.
 It first checks aligned random reads and writes and mixed I/O. Then it
 appends log records, syncs, appends one more without syncing, and
@@ -107,15 +111,21 @@ simulates a power cut by reopening the last durable image. The end of the output
 
 ```text
 Acknowledged 2 records after sync.
+Write-back cache: reading the first block evicts the dirty tail into the live journal.
 Read all 3 records before the cut.
 Simulated power cut. Reopening the last durable image.
+Host scheduler: 56 requests completed through a two-slot device queue, up to 4 ready in a batch.
 Recovered all 2 acknowledged records (8192 bytes). The unflushed tail is absent.
 The synced random file also recovered byte for byte.
+Second cut: data and REDO flushed, then COMMIT written without Flush. No new receipt.
+The acknowledged prefix and synced random file survived the journal cut.
 ```
 
-The two acknowledged records come back, and the record that was never
-synced doesn't. That is the promise from the start of this chapter, kept
-by every layer you built. `cargo xtask test` reruns all the focused checks
+The cache evicts the dirty tail into the live file. Eviction makes it
+visible before durability. In the second run the new data and REDO
+survive a cut, but COMMIT is still volatile. The journal reopens the
+previous generation and the application has no new receipt.
+The scheduler line counts modeled requests and ready batch size. `cargo xtask test` reruns all the focused checks
 from every chapter and ends with the same run.
 
 

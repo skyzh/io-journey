@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::io;
 use std::num::NonZeroUsize;
+use std::time::Duration;
 
 use io_journey::cache::WriteBack;
 use io_journey::ftl::Ftl;
@@ -9,7 +10,7 @@ use io_journey::nand::{Block, NandGeometry, BLOCK_BYTES};
 use io_journey::queue::{Operation, Response};
 use io_journey::record;
 use io_journey::ring::{commit_group, mock_write_wave, Request};
-use io_journey::scheduler::{HostScheduler, Policy};
+use io_journey::scheduler::{Finished, HostScheduler, Policy};
 
 const RANDOM_FILE: &[u8] = b"random.bin";
 const LOG_FILE: &[u8] = b"records.log";
@@ -17,6 +18,7 @@ const RANDOM_BLOCKS: u16 = 4;
 const OPERATIONS: u8 = 8;
 const LOG_BLOCKS: u16 = 3;
 const ACKNOWLEDGED: usize = 2;
+const JOURNAL_CUT: &str = "simulated cut before flushing the COMMIT marker";
 
 fn main() -> io::Result<()> {
     let ftl = Ftl::with_geometry(16, NandGeometry::new(8, 4)?)?;
@@ -29,13 +31,64 @@ fn main() -> io::Result<()> {
     let expected_prefix = append_records(&mut filesystem, log)?;
     println!("Simulated power cut. Reopening the last durable image.");
 
-    let image = filesystem.into_disk().scheduler.power_cut();
+    let disk = filesystem.into_disk();
+    println!(
+        "Host scheduler: {} requests completed through a two-slot device queue, up to {} ready in a batch.",
+        disk.completed, disk.peak_batch
+    );
+    let image = disk.scheduler.power_cut();
+    let ftl = Ftl::open(image, &mut Vec::new())?;
+    let mut disk = ScheduledDisk::new(ftl);
+    // Reopen the clean HOME frame, then allow data and REDO to reach
+    // durability. Write COMMIT, but cut before its Flush.
+    disk.flushes_before_cut = Some(2);
+    let mut recovered = JournalFs::open(disk)?;
+    verify_recovery(&mut recovered, &expected_blocks, &expected_prefix)?;
+    println!(
+        "Recovered all {ACKNOWLEDGED} acknowledged records ({} bytes). The unflushed tail is absent.",
+        expected_prefix.len()
+    );
+    println!("The synced random file also recovered byte for byte.");
+
+    let generation = recovered.generation();
+    let ino = recovered.lookup(LOG_FILE)?.ino;
+    let retry = append_request(ACKNOWLEDGED, b'c')?;
+    let file = RefCell::new(WriteBack::new(
+        JournalFile::new(&mut recovered, ino, LOG_BLOCKS),
+        NonZeroUsize::MIN,
+    ));
+    let mut receipts = Vec::new();
+    let outcome = sync_group(&file, &[retry], &mut receipts);
+    check(
+        outcome.is_err_and(|error| error.to_string() == JOURNAL_CUT) && receipts.is_empty(),
+        "expected a journal cut without an acknowledgment",
+    )?;
+    drop(file);
+    println!(
+        "Second cut: data and REDO flushed, then COMMIT written without Flush. No new receipt."
+    );
+
+    let image = recovered.into_disk().scheduler.power_cut();
     let ftl = Ftl::open(image, &mut Vec::new())?;
     let mut recovered = JournalFs::open(ScheduledDisk::new(ftl))?;
+    check(
+        recovered.generation() == generation,
+        "the unflushed marker changed the recovered generation",
+    )?;
+    verify_recovery(&mut recovered, &expected_blocks, &expected_prefix)?;
+    println!("The acknowledged prefix and synced random file survived the journal cut.");
+    Ok(())
+}
+
+fn verify_recovery(
+    recovered: &mut JournalFs<ScheduledDisk>,
+    expected_blocks: &[u8; RANDOM_BLOCKS as usize],
+    expected_prefix: &[u8],
+) -> io::Result<()> {
     let random = recovered.lookup(RANDOM_FILE)?.ino;
     let log = recovered.lookup(LOG_FILE)?.ino;
-    let mut random_file = JournalFile::new(&mut recovered, random, RANDOM_BLOCKS);
-    for (index, expected) in expected_blocks.into_iter().enumerate() {
+    let mut random_file = JournalFile::new(recovered, random, RANDOM_BLOCKS);
+    for (index, expected) in expected_blocks.iter().copied().enumerate() {
         verify_block(&mut random_file, index as u16, expected)?;
     }
     let bytes = recovered.read(log, 0, usize::from(LOG_BLOCKS) * BLOCK_BYTES)?;
@@ -48,11 +101,6 @@ fn main() -> io::Result<()> {
         records.len() == ACKNOWLEDGED,
         "recovered log has the wrong number of records",
     )?;
-    println!(
-        "Recovered all {ACKNOWLEDGED} acknowledged records ({} bytes). The unflushed tail is absent.",
-        bytes.len()
-    );
-    println!("The synced random file also recovered byte for byte.");
     Ok(())
 }
 
@@ -103,16 +151,10 @@ fn verify_block(file: &mut impl Disk, lba: u16, expected: u8) -> io::Result<()> 
 
 fn append_records(filesystem: &mut JournalFs<ScheduledDisk>, ino: u64) -> io::Result<Vec<u8>> {
     let payloads = [b'a', b'b', b'c'].map(|byte| vec![byte; BLOCK_BYTES - record::HEADER_BYTES]);
-    let requests = payloads
-        .iter()
+    let requests = [b'a', b'b', b'c']
+        .into_iter()
         .enumerate()
-        .map(|(index, payload)| {
-            Ok(Request {
-                id: index as u64 + 1,
-                offset: (index * BLOCK_BYTES) as u64,
-                bytes: record::encode(payload)?.into(),
-            })
-        })
+        .map(|(index, byte)| append_request(index, byte))
         .collect::<io::Result<Vec<_>>>()?;
     let file = RefCell::new(WriteBack::new(
         JournalFile::new(filesystem, ino, LOG_BLOCKS),
@@ -120,16 +162,7 @@ fn append_records(filesystem: &mut JournalFs<ScheduledDisk>, ino: u64) -> io::Re
     ));
     let mut receipts = Vec::new();
     let (group, tail) = requests.split_at(ACKNOWLEDGED);
-    commit_group(
-        group,
-        &mut |wave| {
-            mock_write_wave(wave, |request| {
-                write_record(&mut *file.borrow_mut(), request)
-            })
-        },
-        &mut || file.borrow_mut().flush(),
-        &mut receipts,
-    )?;
+    sync_group(&file, group, &mut receipts)?;
     check(
         receipts.len() == ACKNOWLEDGED,
         "append group did not acknowledge every synced record",
@@ -146,6 +179,9 @@ fn append_records(filesystem: &mut JournalFs<ScheduledDisk>, ino: u64) -> io::Re
     // Eviction writes to the journal's live file without syncing it.
     file.read_block(0)?;
     file.into_inner();
+    println!(
+        "Write-back cache: reading the first block evicts the dirty tail into the live journal."
+    );
     let live = filesystem.read(ino, 0, usize::from(LOG_BLOCKS) * BLOCK_BYTES)?;
     check(
         record::decode(&live)? == payloads,
@@ -157,6 +193,32 @@ fn append_records(filesystem: &mut JournalFs<ScheduledDisk>, ino: u64) -> io::Re
     )?;
     println!("Read all {LOG_BLOCKS} records before the cut.");
     Ok(expected_prefix)
+}
+
+fn append_request(index: usize, byte: u8) -> io::Result<Request> {
+    let payload = vec![byte; BLOCK_BYTES - record::HEADER_BYTES];
+    Ok(Request {
+        id: index as u64 + 1,
+        offset: (index * BLOCK_BYTES) as u64,
+        bytes: record::encode(&payload)?.into(),
+    })
+}
+
+fn sync_group(
+    file: &RefCell<WriteBack<JournalFile<'_>>>,
+    requests: &[Request],
+    receipts: &mut Vec<Duration>,
+) -> io::Result<()> {
+    commit_group(
+        requests,
+        &mut |wave| {
+            mock_write_wave(wave, |request| {
+                write_record(&mut *file.borrow_mut(), request)
+            })
+        },
+        &mut || file.borrow_mut().flush(),
+        receipts,
+    )
 }
 
 fn write_record(file: &mut impl Disk, request: &Request) -> io::Result<usize> {
@@ -239,6 +301,9 @@ impl Disk for JournalFile<'_> {
 struct ScheduledDisk {
     scheduler: HostScheduler,
     writes: Vec<Operation>,
+    completed: usize,
+    peak_batch: usize,
+    flushes_before_cut: Option<usize>,
 }
 
 impl ScheduledDisk {
@@ -250,6 +315,9 @@ impl ScheduledDisk {
                 Policy::BoundedReadFirst,
             ),
             writes: Vec::new(),
+            completed: 0,
+            peak_batch: 0,
+            flushes_before_cut: None,
         }
     }
 
@@ -258,12 +326,18 @@ impl ScheduledDisk {
         // completion by ID, rather than assuming the last completion is ours.
         let id = self.writes.len() + 1;
         self.writes.push(operation);
-        self.scheduler
-            .execute(std::mem::take(&mut self.writes))?
+        self.run_batch()?
             .into_iter()
             .find(|finished| finished.id == id)
             .map(|finished| finished.response)
             .ok_or_else(|| io::Error::other("missing scheduled disk completion"))
+    }
+
+    fn run_batch(&mut self) -> io::Result<Vec<Finished>> {
+        self.peak_batch = self.peak_batch.max(self.writes.len());
+        let finished = self.scheduler.execute(std::mem::take(&mut self.writes))?;
+        self.completed += finished.len();
+        Ok(finished)
     }
 }
 
@@ -291,12 +365,19 @@ impl Disk for ScheduledDisk {
             data: vec![block],
         });
         if self.writes.len() == 4 {
-            self.scheduler.execute(std::mem::take(&mut self.writes))?;
+            self.run_batch()?;
         }
         Ok(())
     }
 
     fn flush(&mut self) -> io::Result<()> {
+        if let Some(remaining) = &mut self.flushes_before_cut {
+            if *remaining == 0 {
+                self.run_batch()?;
+                return Err(io::Error::other(JOURNAL_CUT));
+            }
+            *remaining -= 1;
+        }
         check(
             matches!(self.complete(Operation::Flush)?, Response::Done),
             "scheduled flush returned an unexpected response",

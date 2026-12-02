@@ -36,6 +36,12 @@ cargo xtask demo
 Find the two acknowledged records, the visible unflushed record, and
 the two records that survive the cuts.
 
+To see the full storage stack before implementing it, run
+`cargo xtask capstone`. This also exercises the mock I/O ring,
+write-back cache, journal, and host scheduler with supplied code.
+See [the capstone](04-append.md#run-the-whole-stack) for the output
+from its two simulated cuts.
+
 ## Test your own implementation
 
 Start with [Chapter 1’s NAND check](01-ftl.md#implement-the-nand-operations).
@@ -55,12 +61,13 @@ checks run offline on either platform. Run the completed stack after
 Chapter 4.
 
 ```sh
-cargo xtask demo learner
+cargo xtask capstone learner
 ```
 
 The app checks aligned reads, writes, and mixed I/O. It sees three log
 records before a simulated cut and recovers the two it acknowledged
-after sync. `cargo xtask test` runs the full sequence of focused checks
+after sync. A second cut interrupts the journal before the commit
+marker becomes durable. `cargo xtask test` runs the full sequence of focused checks
 and finishes with the same recovery run.
 
 ## Run the Linux labs
