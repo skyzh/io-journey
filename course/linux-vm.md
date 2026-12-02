@@ -164,7 +164,11 @@ and fio 3.41, both depth-16 random read jobs had about 98.5% of their
 I/Os in fio's depth-16 bucket. Read bandwidth was about 13 MiB/s
 with either policy. Read p99 completion latency was 6.98 ms with
 `none` and 5.93 ms with `mq-deadline`. Repeat the pair to see
-whether its p99 difference persists in your guest.
+whether its p99 difference persists in your guest. In the depth-16
+mixed runs, `none` reached 8.76 MiB/s reads and 3.86 MiB/s writes,
+versus 8.44 and 3.72 MiB/s with `mq-deadline`. The corresponding read
+and write p99 values were lower with `mq-deadline` (7.24 and 7.18 ms)
+than with `none` (7.77 and 7.50 ms).
 
 Shut down the guest, stop the export with Ctrl-C, then remove its socket
 and private directory on the host.

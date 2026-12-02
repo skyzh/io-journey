@@ -21,7 +21,12 @@ case " $available " in
     *" $policy "*) ;;
     *) echo "Guest schedulers: $available. Cannot select $policy." >&2; exit 1 ;;
 esac
-command -v fio >/dev/null
+if ! command -v fio >/dev/null || ! fio --enghelp=libaio >/dev/null 2>&1; then
+    echo "Install fio with the Linux AIO engine (libaio) before running this check." >&2
+    exit 1
+fi
+trap 'exit 130' INT
+trap 'exit 143' TERM
 trap 'printf "%s\n" "$previous" > "$scheduler"' EXIT
 printf '%s\n' "$policy" > "$scheduler"
 [ "$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$scheduler")" = "$policy" ]
