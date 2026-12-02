@@ -133,10 +133,16 @@ Boot the disposable guest with that socket and run
 `sh smoke.sh nvme write-tail` as before. Wait for record 2 to be
 readable and for `Synced flash.img and its directory` in the host
 trace. Abruptly stop your QEMU process before it shuts the disk down.
-Then stop the host export, remove its stale `nand.sock` from this
-directory if present, and rerun the same host command with the same
-`lab`. Keep `flash.img`. Wait for `Loaded the last flushed flash.img`
+Then press Ctrl-C in the host export terminal. Remove the stale
+`nand.sock` from the private directory if present, and rerun the same
+host command with the same `lab`. Keep `flash.img`. Wait for `Loaded the last flushed flash.img`
 and boot a new guest. Run `sh smoke.sh nvme verify-cut` there.
+
+For NVMe, a successful check prints:
+
+```text
+iojourney-nvme: record 1 recovered; unflushed record 2 absent
+```
 
 The new process can read record 1 and sees zeros where the unflushed
 record 2 had been. On Flush, the export writes both programmed NAND
