@@ -19,6 +19,22 @@ The host and guest can use different operating systems. Keep the guest
 boot disk separate from the 16 MiB lab disk. The export holds its data
 in host RAM.
 
+## Check your VM first
+
+Confirm the QEMU executable for your guest architecture is on the
+host. Use the matching command:
+
+```sh
+qemu-system-aarch64 --version  # ARM64 guest
+qemu-system-x86_64 --version   # x86-64 guest
+```
+
+If the executable is missing, install QEMU before continuing. Boot
+the disposable Linux guest with its usual arguments, confirm you can
+run commands as root, then shut it down. Keep that boot command for
+the next step. From the course checkout, confirm you have the script
+for this revision with `test -r linux/vm/smoke.sh`.
+
 ## Write, flush, and read
 
 In a host terminal, from the course checkout, start the export in a
@@ -50,8 +66,8 @@ runs from empty flash.
 Leave the lab drive out of any QEMU snapshot or overlay so writes reach
 the export. The guest kernel may probe it at boot.
 
-Copy [the guest check](https://github.com/skyzh/io-journey/blob/main/linux/vm/smoke.sh)
-into the guest. Run it there as root with `nvme` or `virtio`:
+Copy `linux/vm/smoke.sh` from this checkout into the guest. Run it
+there as root with `nvme` or `virtio`:
 
 ```sh
 sh smoke.sh nvme
