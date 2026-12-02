@@ -33,7 +33,7 @@ If the executable is missing, install QEMU before continuing. Boot
 the disposable Linux guest with its usual arguments, confirm you can
 run commands as root, then shut it down. Keep that boot command for
 the next step. From the course checkout, confirm you have the script
-for this revision with `test -r linux/vm/smoke.sh`.
+for this revision with `test -r linux/vm/smoke.sh && test -r linux/vm/find-disk.sh`.
 
 ## Write, flush, and read
 
@@ -66,8 +66,8 @@ runs from empty flash.
 Leave the lab drive out of any QEMU snapshot or overlay so writes reach
 the export. The guest kernel may probe it at boot.
 
-Copy `linux/vm/smoke.sh` from this checkout into the guest. Run it
-there as root with `nvme` or `virtio`:
+Copy `linux/vm/` from this checkout into the guest. From that
+directory, run the guest check as root with `nvme` or `virtio`:
 
 ```sh
 sh smoke.sh nvme
@@ -122,6 +122,53 @@ The export handles one client and completes one request at a time.
 This lab demonstrates the driver, queue, and Flush boundaries. See
 [host block scheduling](02a-scheduler.md) and the [ublk lab](linux-ublk.md)
 for queue comparisons.
+
+## Compare guest NVMe schedulers
+
+On a guest that offers both `none` and `mq-deadline`, compare them
+with the same short random job at queue depths 1 and 16. Use the NVMe
+arguments from this lab, and install fio with the Linux AIO engine in
+the guest. Load the guest's `mq-deadline` module first if your kernel
+builds it as a module.
+
+For each policy, workload, and depth, start a fresh export and boot
+the same guest configuration. From the guest scripts' directory,
+run one case at a time as root:
+
+```sh
+sh scheduler.sh none randread 16 > none-randread-d16.json
+# Boot on a fresh export before running the other policy.
+sh scheduler.sh mq-deadline randread 16 > mq-deadline-randread-d16.json
+```
+
+Repeat each pair with `randwrite` and `randrw` and at depth 1. The
+script prewrites the same 4 MiB range before timing, then runs 4 MiB
+of aligned 4 KiB I/O with a fixed seed. The mixed job requests 70%
+reads. The script restores the guest's previous scheduler on exit.
+Use the same VM, vCPUs, QEMU cache settings, and backend log
+redirection for every case.
+
+Compare `jobs[0].iodepth_level` to check achieved depth. Read
+`read.bw_bytes` and `write.bw_bytes` for throughput by direction, and
+`read.clat_ns.percentile` and `write.clat_ns.percentile` for p99
+completion latency. A direction with zero I/Os has no p99. At depth 1
+there is very little outstanding work to reorder. At depth 16 Linux
+can have more work to choose from, but the Rust export still completes
+one request at a time. Record throughput and p99 for each direction.
+Call out ties and cases where one policy improves bandwidth but raises
+latency. Repeat close pairs. These short VM runs measure this guest
+and backend together. Use the separate cut check for durability.
+
+For example, in one ARM64 guest run with QEMU 10.2.1, Linux 7.0
+and fio 3.41, both depth-16 random read jobs had about 98.5% of their
+I/Os in fio's depth-16 bucket. Read bandwidth was about 13 MiB/s
+with either policy. Read p99 completion latency was 6.98 ms with
+`none` and 5.93 ms with `mq-deadline`. Repeat the pair to see
+whether its p99 difference persists in your guest. In the depth-16
+mixed runs, `none` reached 8.76 MiB/s reads and 3.86 MiB/s writes,
+versus 8.44 and 3.72 MiB/s with `mq-deadline`. The corresponding read
+and write p99 values were lower with `mq-deadline` (7.24 and 7.18 ms)
+than with `none` (7.77 and 7.50 ms).
 
 Shut down the guest, stop the export with Ctrl-C, then remove its socket
 and private directory on the host.
